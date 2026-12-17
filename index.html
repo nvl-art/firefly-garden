@@ -602,7 +602,6 @@
       });
     }
 
-    // Gentle rising embers across the garden
     const emberCount = settings.lowPower ? 5 : Math.min(16, Math.round(10 * p));
     for (let e = 0; e < emberCount; e++) {
       if (sparks.length >= SPARK_POOL) break;
@@ -688,7 +687,6 @@
     ctx.save();
     ctx.translate(jx, jy);
 
-    // subtle glow behind jar
     const glowGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 46 + tier.level * 5);
     glowGrad.addColorStop(0, tier.level >= 3 ? "rgba(130, 235, 255, 0.25)" : "rgba(255, 210, 105, 0.18)");
     glowGrad.addColorStop(1, "rgba(0,0,0,0)");
@@ -697,7 +695,6 @@
     ctx.arc(0, 0, 46 + tier.level * 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // glass body
     ctx.fillStyle = "rgba(28, 22, 48, 0.55)";
     ctx.strokeStyle = tier.level >= 4 ? "rgba(175, 240, 255, 0.8)" : "rgba(215, 205, 255, 0.55)";
     ctx.lineWidth = 2;
@@ -706,13 +703,11 @@
     ctx.fill();
     ctx.stroke();
 
-    // cork / cap
     ctx.fillStyle = tier.level >= 3 ? "#7a5cff" : "#8b5a36";
     ctx.beginPath();
     ctx.roundRect(-jw / 2 + 3, -jh / 2 - 3, jw - 6, 8, 3);
     ctx.fill();
 
-    // mini orbiting fireflies inside jar
     for (let i = 0; i < jarOrbs.length; i++) {
       const o = jarOrbs[i];
       o.a += o.speed * dt;
@@ -725,7 +720,6 @@
       ctx.fill();
     }
 
-    // level tag under jar
     ctx.fillStyle = "rgba(216, 195, 255, 0.8)";
     ctx.font = "600 10px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
@@ -771,11 +765,9 @@
     const sc = SEASONS[settings.season];
     const windBoost = settings.driftOn ? (1 + (wave - 1) * 0.25) : 0.6;
 
-    // base ground strip
     ctx.fillStyle = sc.grass;
     ctx.fillRect(0, H - 10, W, 10);
 
-    // swaying grass blades
     ctx.fillStyle = sc.grass;
     for (let i = 0; i < grassBlades.length; i++) {
       const b = grassBlades[i];
@@ -790,13 +782,11 @@
       ctx.fill();
     }
 
-    // glowing mushrooms that light up when fireflies pass nearby
     for (let m = 0; m < mushrooms.length; m++) {
       const mush = mushrooms[m];
       let near = 0;
       for (let i = 0; i < fireflies.length; i++) {
         const f = fireflies[i];
-        if (f.kind === "shadow") continue;
         const dx = f.x - mush.x;
         const dy = f.y - (mush.y - 16 * mush.scale);
         if (dx * dx + dy * dy < 95 * 95) {
@@ -828,11 +818,9 @@
         ctx.fill();
       }
 
-      // stem
       ctx.fillStyle = "#1b162c";
       ctx.fillRect(-2.5 * s, -stemH, 5 * s, stemH);
 
-      // cap
       ctx.fillStyle = mush.glow > 0.05
         ? `hsl(${Math.round(mush.hue)}, 85%, ${22 + mush.glow * 38}%)`
         : "#171226";
@@ -863,62 +851,41 @@
   }
 
   function getSprite(hue, kind) {
-    const prefix = kind === "golden" ? "G" : (kind === "split" ? "S" : (kind === "shadow" ? "D" : "N"));
+    const prefix = kind === "golden" ? "G" : (kind === "split" ? "S" : "N");
     const key = prefix + (Math.round(hue / 6) * 6);
     let entry = spriteCache.get(key);
     if (entry) return entry;
 
-    const effHue = kind === "golden" ? 46 : (kind === "split" ? 185 : (kind === "shadow" ? 285 : ((Math.round(hue / 6) * 6 % 360) + 360) % 360));
+    const effHue = kind === "golden" ? 46 : (kind === "split" ? 185 : ((Math.round(hue / 6) * 6 % 360) + 360) % 360);
     const [rr, gg, bb] = hueToRgb(effHue);
     const rgb = `${rr},${gg},${bb}`;
     const c = document.createElement("canvas");
     c.width = c.height = SPRITE_BASE;
     const g = c.getContext("2d");
 
-    if (kind === "shadow") {
-      const grad = g.createRadialGradient(64, 64, 2, 64, 64, 58);
-      grad.addColorStop(0, "rgba(28, 12, 48, 0.92)");
-      grad.addColorStop(0.55, "rgba(85, 25, 130, 0.45)");
-      grad.addColorStop(1, "rgba(28, 12, 48, 0)");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 128, 128);
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, `rgba(${rgb},${kind === "golden" ? 0.85 : 0.58})`);
+    grad.addColorStop(0.35, `rgba(${rgb},${kind === "golden" ? 0.38 : 0.24})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
 
-      g.fillStyle = "rgba(18, 8, 32, 0.95)";
-      g.beginPath();
-      g.arc(64, 64, 15, 0, Math.PI * 2);
-      g.fill();
+    const coreR = kind === "golden" ? 18 : 14;
+    const core = g.createRadialGradient(64, 64, 0, 64, 64, coreR);
+    core.addColorStop(0, "rgba(255,255,255,0.98)");
+    core.addColorStop(0.4, `rgba(${rgb},0.92)`);
+    core.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = core;
+    g.beginPath();
+    g.arc(64, 64, coreR, 0, Math.PI * 2);
+    g.fill();
 
-      g.strokeStyle = "rgba(255, 85, 135, 0.85)";
+    if (kind === "split") {
+      g.strokeStyle = "rgba(215, 255, 255, 0.85)";
       g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(59, 59); g.lineTo(69, 69);
-      g.moveTo(69, 59); g.lineTo(59, 69);
+      g.arc(64, 64, 21, 0, Math.PI * 2);
       g.stroke();
-    } else {
-      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      grad.addColorStop(0, `rgba(${rgb},${kind === "golden" ? 0.85 : 0.58})`);
-      grad.addColorStop(0.35, `rgba(${rgb},${kind === "golden" ? 0.38 : 0.24})`);
-      grad.addColorStop(1, `rgba(${rgb},0)`);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 128, 128);
-
-      const coreR = kind === "golden" ? 18 : 14;
-      const core = g.createRadialGradient(64, 64, 0, 64, 64, coreR);
-      core.addColorStop(0, "rgba(255,255,255,0.98)");
-      core.addColorStop(0.4, `rgba(${rgb},0.92)`);
-      core.addColorStop(1, `rgba(${rgb},0)`);
-      g.fillStyle = core;
-      g.beginPath();
-      g.arc(64, 64, coreR, 0, Math.PI * 2);
-      g.fill();
-
-      if (kind === "split") {
-        g.strokeStyle = "rgba(215, 255, 255, 0.85)";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.arc(64, 64, 21, 0, Math.PI * 2);
-        g.stroke();
-      }
     }
 
     entry = c;
@@ -980,7 +947,6 @@
   function computeHue(f) {
     if (f.kind === "golden") return 46;
     if (f.kind === "split") return 185;
-    if (f.kind === "shadow") return 285;
     if (settings.customColor) {
       const n = parseInt(settings.customColor.slice(1), 16);
       const r8 = (n >> 16) & 255, g8 = (n >> 8) & 255, b8 = n & 255;
@@ -1007,7 +973,7 @@
     return f.cachedHue;
   }
 
-  // ---- firefly state (normal, golden, split, mini, shadow) ----
+  // ---- firefly state (normal, golden, split, mini) ----
   const fireflies = [];
   const MAX_FLY = 60;
   let caught = 0;
@@ -1023,7 +989,6 @@
     if (kind === "golden") { r = 12; size = 9; blinkSpeed = 2.2; }
     else if (kind === "split") { r = 11; size = 7; blinkSpeed = 1.6; }
     else if (kind === "mini") { r = 7; size = 3.5; blinkSpeed = 2.0; }
-    else if (kind === "shadow") { r = 10; size = 6; blinkSpeed = 1.1; }
 
     return {
       x: typeof o.x === "number" ? o.x : Math.random() * W,
@@ -1049,9 +1014,7 @@
     for (let i = 0; i < n; i++) {
       if (fireflies.length >= MAX_FLY) break;
       const roll = Math.random();
-      let kind = "normal";
-      if (roll < 0.12) kind = "split";
-      else if (roll < 0.22) kind = "shadow";
+      const kind = roll < 0.14 ? "split" : "normal";
       fireflies.push(makeFly({ kind }));
     }
   }
@@ -1066,12 +1029,11 @@
 
   function wander(f, dt, t, m, magnetOn) {
     const isGold = f.kind === "golden";
-    const isShadow = f.kind === "shadow";
     const mm = isGold ? Math.max(1.6, m) : m;
     f.vx += Math.sin(t * 0.0004 + f.phase) * 6 * dt * mm;
     f.vy += Math.cos(t * 0.0005 + f.phase * 1.7) * 6 * dt * mm;
 
-    if (magnetOn && !isShadow) {
+    if (magnetOn) {
       const cx = W / 2, cy = H / 2;
       const dx = cx - f.x, dy = cy - f.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -1088,7 +1050,7 @@
     if (f.y < margin) f.vy += 25 * dt;
     if (f.y > H - margin) f.vy -= 25 * dt;
     const sp = Math.hypot(f.vx, f.vy);
-    const maxSp = (magnetOn && !isShadow) ? 70 : 34 * mm * (isGold ? 1.7 : 1);
+    const maxSp = magnetOn ? 70 : 34 * mm * (isGold ? 1.7 : 1);
     if (sp > maxSp) { f.vx *= maxSp / sp; f.vy *= maxSp / sp; }
   }
 
@@ -1401,23 +1363,6 @@
     }
   }
 
-  function shadowSound() {
-    if (!settings.soundOn) return;
-    const a = ensureAudio();
-    if (!a) return;
-    const now = a.currentTime;
-    const osc = a.createOscillator();
-    const g = a.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(165, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.35);
-    g.gain.setValueAtTime(0.05, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-    osc.connect(g);
-    g.connect(a.destination);
-    osc.start(now); osc.stop(now + 0.4);
-  }
-
   function goldChime() {
     if (!settings.soundOn) return;
     const a = ensureAudio();
@@ -1593,17 +1538,6 @@
 
   function caughtFly(f) {
     const kind = f.kind;
-    if (kind === "shadow") {
-      comboCount = 0;
-      clearTimeout(comboTimer);
-      shadowSound();
-      showToast("👾 Shadow moth! Combo reset");
-      spawnRipple(f.x, f.y, 340, 42, 0.45);
-      burst(f.x, f.y, 290);
-      syncPopulation();
-      return;
-    }
-
     const wasGolden = kind === "golden";
     const base = wasGolden ? 10 : 1;
     const gained = effects.double > 0 ? base * 2 : base;
@@ -1718,17 +1652,24 @@
   const sparks = [];
   let SPARK_POOL = 350;
   function burst(x, y, hue) {
-    for (let i = 0; i < 14; i++) {
+    const streakBoost = Math.min(1.6, 1 + Math.max(0, comboCount - 1) * 0.12);
+    const count = settings.lowPower
+      ? Math.min(12, Math.round(8 * streakBoost))
+      : Math.min(28, Math.round(14 * streakBoost));
+    for (let i = 0; i < count; i++) {
       if (sparks.length >= SPARK_POOL) return;
       const a = Math.random() * Math.PI * 2;
-      const sp = 30 + Math.random() * 90;
+      const sp = (30 + Math.random() * 90) * (0.9 + streakBoost * 0.2);
+      const shimmerHue = comboCount >= 3
+        ? (46 + (Math.random() * 24 - 12))
+        : (hue + (Math.random() * 30 - 15));
       sparks.push({
         x, y,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 20,
+        vy: Math.sin(a) * sp - 20 * streakBoost,
         life: 1,
-        hue: hue + (Math.random() * 30 - 15),
-        size: 1.5 + Math.random() * 2.5
+        hue: (shimmerHue + 360) % 360,
+        size: (1.5 + Math.random() * 2.5) * (comboCount >= 5 ? 1.2 : 1)
       });
     }
   }
@@ -1821,15 +1762,33 @@
       trail[i].life -= dt * 1.6;
       if (trail[i].life <= 0) trail.splice(i, 1);
     }
+    const comboBoost = Math.min(1.8, 1 + Math.max(0, comboCount - 1) * 0.14);
+    const hotStreak = comboCount >= 5;
     for (let i = 1; i < trail.length; i++) {
       const a = trail[i - 1], b = trail[i];
-      ctx.strokeStyle = "hsla(" + b.hue + ", 95%, 68%, " + (b.life * 0.7) + ")";
-      ctx.lineWidth = 3 * b.life + 0.5;
+      const shimmerPulse = hotStreak && !settings.lowPower
+        ? 0.5 + 0.5 * Math.sin(performance.now() * 0.018 + i * 0.6)
+        : 0;
+      const hue = hotStreak ? (45 + shimmerPulse * 24) : b.hue;
+      const lightness = hotStreak ? Math.round(72 + shimmerPulse * 22) : 68;
+      const alpha = Math.min(0.95, b.life * (0.7 * Math.min(1.3, comboBoost)));
+
+      ctx.strokeStyle = "hsla(" + Math.round(hue) + ", 98%, " + lightness + "%, " + alpha + ")";
+      ctx.lineWidth = (3 * b.life + 0.5) * comboBoost;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
+
+      if (hotStreak && !settings.lowPower && shimmerPulse > 0.35) {
+        ctx.strokeStyle = "hsla(52, 100%, 92%, " + (b.life * shimmerPulse * 0.65) + ")";
+        ctx.lineWidth = Math.max(1, (1.4 * b.life));
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
     }
   }
 
@@ -1859,7 +1818,7 @@
         x, y,
         vx: (Math.random() - 0.5) * 40,
         vy: (Math.random() - 0.5) * 40 - 10,
-        life: 0.5, hue: 260, size: 1.5
+        life: 0.5, hue: comboCount >= 5 ? 48 : 260, size: comboCount >= 5 ? 2.1 : 1.5
       });
     }
     lastX = x; lastY = y; lastT = now;
@@ -2270,9 +2229,7 @@
 
       const blink = f.kind === "golden"
         ? 0.85 + 0.15 * Math.sin(t * 0.012)
-        : (f.kind === "shadow"
-          ? 0.78 + 0.18 * Math.sin(t * 0.006 + f.phase)
-          : 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.001 * f.blinkSpeed + f.phase), 2));
+        : 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.001 * f.blinkSpeed + f.phase), 2);
 
       const scale = f.kind === "golden" ? 1.35 : (f.kind === "mini" ? 0.68 : 1);
       const drawSize = SPRITE_BASE * 0.75 * sm * scale * (0.7 + 0.3 * blink);
