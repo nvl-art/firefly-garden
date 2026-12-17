@@ -1,12 +1,12 @@
-const CACHE_NAME = "firefly-garden-v3";
+const CACHE_NAME = "firefly-garden-v4";
 const INDEX_URL = "./index.html";
 const MANIFEST_URL = "./manifest.json";
 
-// Install: cache the main game page.
+// Install: cache core game files.
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.add(INDEX_URL))
+      .then(cache => cache.addAll([INDEX_URL, MANIFEST_URL]))
       .then(() => self.skipWaiting())
   );
 });
@@ -29,8 +29,7 @@ self.addEventListener("activate", event => {
   );
 });
 
-// Fetch: use the network first for pages,
-// and cache-first for other same-origin GET requests.
+// Fetch: network-first for pages, cache-first for other same-origin GETs.
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
