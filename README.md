@@ -1,38 +1,37 @@
-# 🪰✨ Firefly Garden
+# ✨ Lumo Firefly Garden
 
-A cozy, relaxing firefly catching game. No fail state, no pressure — just a calm
-night sky full of glowing fireflies.
+[![HTML5](https://img.shields.io/badge/HTML5-Single%20File-E34F26?logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
+[![JavaScript](https://img.shields.io/badge/JavaScript-Canvas%202D%20%26%20Web%20Audio-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
+[![PWA Ready](https://img.shields.io/badge/PWA-Service%20Worker-6d4aff)](https://web.dev/progressive-web-apps/)
 
-## 🎮 How to play
+An interactive, single-file HTML5 Canvas firefly-catching game featuring seasonal gardens, jar progression, combo streak effects, ambient Web Audio, and dynamic weather shifts.
 
-- **Tap** a firefly to catch it
-- **Swipe / drag** your finger to sweep through the swarm
-- Chain **combo streaks** (5+ quick catches) for bonus chimes
-- Hunt the rare **golden firefly** — worth 10 catches, but it's fast and only lives 7 seconds!
-- Grab **power-ups**: ❄️ Freeze, 🧲 Magnet (pulls the swarm together), ×2 Double points
-- Every 10 seconds the wind steals some fireflies — keep sweeping to stay ahead
+## 🆕 What's New in This Update
 
-## ⚙️ Features
+- **Configurable Weather Shift Interval:** New **Weather shift every** slider (`10s`–`90s`, default `25s`) in Settings, persisted in `localStorage`.
+- **Soft Drifting Mist Wisps:** Low-opacity radial mist layers that drift with the active wind vector (`curWindX`), bob gently across the garden, and fade smoothly when weather shifts are disabled or Low-power mode is enabled.
+- **Focused Firefly Gameplay:** Clean swarm experience centered on normal, split, mini, and golden fireflies alongside power-ups (`Freeze`, `Magnet`, `Double`) and jar upgrades.
 
-- 7 firefly color themes + custom color picker
-- 4 seasons: Night, Snow, Ocean, Void
-- Sliders for speed, size, glow, and swarm size
-- Difficulty waves, saved best score, combo system
-- 🔋 Low-power mode for older phones
-- Works on phone (touch) and desktop (mouse + keyboard: S = settings, P = pause, M = mute) 
-- Fully offline after first load — install it to your home screen!
+## ✨ Features
 
-## 🚀 Play it
+- **Catch & Sweep Gameplay:** Click, tap, or drag across the canvas to catch fireflies and collect power-up drops, complete with dynamic swipe trails and combo streak shimmer.
+- **Jar / Lantern Progression:** Upgrade from **Mason Jar (`Lv.1`)** → **Paper Lantern (`Lv.2`)** → **Moss Terrarium (`Lv.3`)** → **Crystal Lantern (`Lv.4`)** to unlock wider catch reach and orbiting jar orbs.
+- **Seasonal Gardens & Weather Cycles:** Switch between **Night**, **Snow**, **Ocean**, and **Void**—each with its own weather moods (wind drift, grass sway, drift scaling, mist intensity, and toast updates).
+- **Audio & Performance Controls:** Synthesized Web Audio chimes, golden-catch arpeggios, optional ambient pad music, animated garden silhouettes, live FPS readout, and **Low-power mode** (24 FPS cap, reduced DPR, trimmed particles).
+- **Persistence & Offline Support:** Automatically saves high scores and settings to `localStorage` and registers `./sw.js` with `manifest.json`.
 
-Open the game here: https://nvl-art.github.io/firefly-garden/
+## 🎮 Controls & Shortcuts
 
-On a phone with Chrome? Tap **⋮ → Add to Home screen** to install it like an app.
+| Action | Control |
+| :--- | :--- |
+| Catch / Sweep | Mouse drag or touch swipe |
+| Toggle Settings | `S` or ⚙️ button |
+| Pause / Resume | `P` or ⏸ / ▶ button |
+| Mute / Unmute | `M` |
 
-## 🛠️ Built with
+## 🚀 Getting Started
 
-Pure HTML, CSS, and JavaScript — canvas rendering, Web Audio API for the chimes,
-zero libraries, zero frameworks.
-
----
-
-*Made with 💜 and a lot of fireflies*
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/YOUR-USERNAME/YOUR-REPO.git](https://github.com/YOUR-USERNAME/YOUR-REPO.git)
+   cd YOUR-REPO
