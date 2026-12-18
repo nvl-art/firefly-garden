@@ -63,6 +63,13 @@
     letter-spacing: 1px;
   }
   .hud .timer.warn { color: #d8a5ff; }
+  .hud .weather {
+    font-size: 11px;
+    color: #b7a9ea;
+    margin-top: 3px;
+    letter-spacing: 0.6px;
+    opacity: 0.9;
+  }
   .badges {
     margin-top: 8px;
     display: flex;
@@ -422,7 +429,15 @@
     <label>Swarm size <b><span id="popVal">20</span></b></label>
     <input type="range" id="popSlider" min="6" max="50" step="1" value="20">
   </div>
+  <div class="slider-row">
+    <label>Weather shift every <b><span id="weatherIntervalVal">25</span>s</b></label>
+    <input type="range" id="weatherIntervalSlider" min="10" max="90" step="5" value="25">
+  </div>
 
+  <div class="toggle-row">
+    <span>🌤️ Seasonal weather shifts</span>
+    <div class="switch on" id="weatherSwitch"></div>
+  </div>
   <div class="toggle-row">
     <span>🎵 Relaxing ambient music</span>
     <div class="switch on" id="musicSwitch"></div>
@@ -454,6 +469,7 @@
   <div class="best" id="best"></div>
   <div class="jar-info" id="jarInfo">🫙 Mason Jar · Lv.1 (0/25 to Lantern)</div>
   <div class="timer" id="timer">next drift in 10s</div>
+  <div class="weather" id="weatherInfo">🍃 Calm breeze</div>
   <div class="badges" id="badges"></div>
 </div>
 <div class="toast" id="toast"></div>
@@ -485,6 +501,7 @@
     canvas.style.height = H + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     buildGardenScenery();
+    buildMistWisps();
   }
   window.addEventListener("resize", resize);
 
@@ -500,10 +517,10 @@
   };
 
   const SEASONS = {
-    night: { name: "🌙 Night", bg: "#141021", grass: "#0b0816", glow: "rgba(130, 95, 255, 0.25)" },
-    snow:  { name: "❄️ Snow",  bg: "#171d2e", grass: "#101626", glow: "rgba(165, 210, 255, 0.24)" },
-    ocean: { name: "🌊 Ocean", bg: "#081226", grass: "#050c1a", glow: "rgba(70, 205, 235, 0.25)" },
-    void_: { name: "🌌 Void",  bg: "#060310", grass: "#04020b", glow: "rgba(185, 110, 255, 0.25)" }
+    night: { name: "🌙 Night", bg: "#141021", grass: "#0b0816", mist: "rgba(182, 168, 255, 0.065)" },
+    snow:  { name: "❄️ Snow",  bg: "#171d2e", grass: "#101626", mist: "rgba(214, 232, 255, 0.075)" },
+    ocean: { name: "🌊 Ocean", bg: "#081226", grass: "#050c1a", mist: "rgba(116, 218, 245, 0.065)" },
+    void_: { name: "🌌 Void",  bg: "#060310", grass: "#04020b", mist: "rgba(202, 146, 255, 0.055)" }
   };
 
   const DEFAULTS = {
@@ -514,11 +531,13 @@
     sizeMult: 1,
     glowMult: 1,
     popTarget: 20,
+    weatherInterval: 25,
     driftOn: true,
     powerUpsOn: true,
     soundOn: true,
     musicOn: true,
     sceneryOn: true,
+    weatherOn: true,
     lowPower: false
   };
   const settings = Object.assign({}, DEFAULTS);
@@ -547,17 +566,163 @@
       if (typeof parsed.sizeMult === "number") settings.sizeMult = Math.min(2.5, Math.max(0.5, parsed.sizeMult));
       if (typeof parsed.glowMult === "number") settings.glowMult = Math.min(2, Math.max(0.2, parsed.glowMult));
       if (typeof parsed.popTarget === "number") settings.popTarget = Math.min(60, Math.max(6, Math.round(parsed.popTarget)));
+      if (typeof parsed.weatherInterval === "number") {
+        settings.weatherInterval = Math.min(90, Math.max(10, Math.round(parsed.weatherInterval / 5) * 5));
+      }
       if (typeof parsed.driftOn === "boolean") settings.driftOn = parsed.driftOn;
       if (typeof parsed.powerUpsOn === "boolean") settings.powerUpsOn = parsed.powerUpsOn;
       if (typeof parsed.soundOn === "boolean") settings.soundOn = parsed.soundOn;
       if (typeof parsed.musicOn === "boolean") settings.musicOn = parsed.musicOn;
       if (typeof parsed.sceneryOn === "boolean") settings.sceneryOn = parsed.sceneryOn;
+      if (typeof parsed.weatherOn === "boolean") settings.weatherOn = parsed.weatherOn;
       if (typeof parsed.lowPower === "boolean") settings.lowPower = parsed.lowPower;
       if (settings.lowPower) {
         SPARK_POOL = 80;
         if (settings.popTarget > 18) settings.popTarget = 18;
       }
     } catch (e) {}
+  }
+
+  // ---- subtle seasonal weather shifts + soft drifting mist wisps ----
+  const SEASON_WEATHER = {
+    night: [
+      { label: "🍃 Still evening", windX: 0, swayBoost: 0.85, driftScale: 1.0, mistBoost: 1.15, toast: "🍃 The night air settles into a calm hush" },
+      { label: "🌬️ Warm meadow breeze", windX: 11, swayBoost: 1.35, driftScale: 1.12, mistBoost: 0.9, toast: "🌬️ A warm meadow breeze ripples through the grass" },
+      { label: "✨ Dewy twilight", windX: -7, swayBoost: 1.05, driftScale: 0.92, mistBoost: 1.35, toast: "✨ Soft twilight mist drifts gently across the garden" }
+    ],
+    snow: [
+      { label: "❄️ Quiet frost", windX: 0, swayBoost: 0.85, driftScale: 0.95, mistBoost: 1.1, toast: "❄️ The snowfall hushes into quiet frost" },
+      { label: "🌬️ Crisp winter gust", windX: 16, swayBoost: 1.5, driftScale: 1.15, mistBoost: 0.95, toast: "🌬️ A crisp winter gust carries snow sideways" },
+      { label: "🌨️ Gentle flurry", windX: -9, swayBoost: 1.2, driftScale: 1.0, mistBoost: 1.3, toast: "🌨️ A gentle snow flurry weaves through the air" }
+    ],
+    ocean: [
+      { label: "🌊 Slack tide", windX: 0, swayBoost: 0.85, driftScale: 0.95, mistBoost: 1.1, toast: "🌊 The current eases into a gentle slack tide" },
+      { label: "🌬️ Sea spray drift", windX: 14, swayBoost: 1.4, driftScale: 1.12, mistBoost: 1.25, toast: "🌬️ A coastal breeze nudges bubbles and light" },
+      { label: "🫧 Rising swell", windX: -8, swayBoost: 1.15, driftScale: 1.0, mistBoost: 1.3, toast: "🫧 A soft underwater swell drifts across the reef" }
+    ],
+    void_: [
+      { label: "🌌 Deep stillness", windX: 0, swayBoost: 0.8, driftScale: 0.95, mistBoost: 1.0, toast: "🌌 Cosmic stillness settles over the void" },
+      { label: "🌠 Solar wind", windX: 13, swayBoost: 1.35, driftScale: 1.1, mistBoost: 0.85, toast: "🌠 A faint solar wind sweeps softly past" },
+      { label: "🔮 Starlight eddy", windX: -10, swayBoost: 1.15, driftScale: 1.0, mistBoost: 1.2, toast: "🔮 A quiet starlight eddy curls through the dark" }
+    ]
+  };
+
+  const weatherEl = document.getElementById("weatherInfo");
+  let weatherTimer = 0;
+  let weatherIndex = 0;
+  let curWindX = 0;
+  let curSwayBoost = 1;
+  let curDriftScale = 1;
+  let curMistBoost = 1;
+  let mistAlpha = 1;
+  let lastWeatherLabel = "";
+  let mistWisps = [];
+
+  function buildMistWisps() {
+    mistWisps = [];
+    if (!W || !H) return;
+    const count = settings.lowPower ? 3 : 6;
+    for (let i = 0; i < count; i++) {
+      mistWisps.push({
+        x: Math.random() * W,
+        y: H * (0.35 + Math.random() * 0.55),
+        rx: 130 + Math.random() * 190,
+        ry: 28 + Math.random() * 44,
+        speed: 4 + Math.random() * 7,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.45 + Math.random() * 0.55
+      });
+    }
+  }
+
+  function drawMistWisps(dt, t) {
+    const targetAlpha = settings.weatherOn ? (settings.lowPower ? 0.3 : 1) : 0;
+    mistAlpha += (targetAlpha - mistAlpha) * Math.min(1, dt * 1.4);
+    if (mistAlpha < 0.02 || mistWisps.length === 0) return;
+
+    const baseMist = SEASONS[settings.season].mist;
+    for (let i = 0; i < mistWisps.length; i++) {
+      const m = mistWisps[i];
+      const drift = curWindX * 0.95 + (m.speed * (curWindX >= 0 ? 1 : -1)) * 0.35;
+      m.x += drift * dt;
+      const bobY = Math.sin(t * 0.00025 + m.phase) * 10;
+      const pad = m.rx + 40;
+      if (m.x > W + pad) m.x = -pad;
+      else if (m.x < -pad) m.x = W + pad;
+
+      const cx = m.x;
+      const cy = Math.min(H - 12, Math.max(80, m.y + bobY));
+      const grad = ctx.createRadialGradient(cx, cy, m.ry * 0.1, cx, cy, m.rx);
+      grad.addColorStop(0, baseMist);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, mistAlpha * m.alpha * curMistBoost);
+      ctx.translate(cx, cy);
+      ctx.scale(1, m.ry / m.rx);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function getSeasonWeatherList() {
+    return SEASON_WEATHER[settings.season] || SEASON_WEATHER.night;
+  }
+
+  function applyWeatherProfile(immediate, announce) {
+    const list = getSeasonWeatherList();
+    const profile = list[weatherIndex % list.length];
+    const targetWind = settings.weatherOn ? profile.windX : 0;
+    const targetSway = settings.weatherOn ? profile.swayBoost : 1;
+    const targetDrift = settings.weatherOn ? profile.driftScale : 1;
+    const targetMist = settings.weatherOn ? profile.mistBoost : 0.6;
+
+    if (immediate) {
+      curWindX = targetWind;
+      curSwayBoost = targetSway;
+      curDriftScale = targetDrift;
+      curMistBoost = targetMist;
+      mistAlpha = settings.weatherOn ? (settings.lowPower ? 0.3 : 1) : 0;
+    }
+
+    const nextLabel = settings.weatherOn ? profile.label : "🌤️ Steady weather";
+    if (nextLabel !== lastWeatherLabel) {
+      weatherEl.textContent = nextLabel;
+      lastWeatherLabel = nextLabel;
+    }
+    if (announce && settings.weatherOn && profile.toast) {
+      showToast(profile.toast);
+    }
+  }
+
+  function updateWeather(dt) {
+    const list = getSeasonWeatherList();
+    const profile = list[weatherIndex % list.length];
+    const targetWind = settings.weatherOn ? profile.windX : 0;
+    const targetSway = settings.weatherOn ? profile.swayBoost : 1;
+    const targetDrift = settings.weatherOn ? profile.driftScale : 1;
+    const targetMist = settings.weatherOn ? profile.mistBoost : 0.6;
+
+    const blend = Math.min(1, dt * 0.65);
+    curWindX += (targetWind - curWindX) * blend;
+    curSwayBoost += (targetSway - curSwayBoost) * blend;
+    curDriftScale += (targetDrift - curDriftScale) * blend;
+    curMistBoost += (targetMist - curMistBoost) * blend;
+
+    if (!settings.weatherOn) {
+      applyWeatherProfile(false, false);
+      return;
+    }
+
+    weatherTimer += dt;
+    if (weatherTimer >= settings.weatherInterval) {
+      weatherTimer = 0;
+      weatherIndex = (weatherIndex + 1) % list.length;
+      applyWeatherProfile(false, true);
+    }
   }
 
   // ---- high score (guarded) ----
@@ -763,7 +928,8 @@
   function drawGardenScenery(dt, t) {
     if (!settings.sceneryOn) return;
     const sc = SEASONS[settings.season];
-    const windBoost = settings.driftOn ? (1 + (wave - 1) * 0.25) : 0.6;
+    const windBoost = (settings.driftOn ? (1 + (wave - 1) * 0.25) : 0.6) * curSwayBoost;
+    const gustLean = curWindX * 0.32;
 
     ctx.fillStyle = sc.grass;
     ctx.fillRect(0, H - 10, W, 10);
@@ -771,7 +937,7 @@
     ctx.fillStyle = sc.grass;
     for (let i = 0; i < grassBlades.length; i++) {
       const b = grassBlades[i];
-      const sway = Math.sin(t * 0.0014 * b.speed + b.phase) * (5 * windBoost);
+      const sway = Math.sin(t * 0.0014 * b.speed + b.phase) * (5 * windBoost) + gustLean;
       const tipX = b.x + sway;
       const tipY = H - 6 - b.h;
       ctx.beginPath();
@@ -1030,7 +1196,7 @@
   function wander(f, dt, t, m, magnetOn) {
     const isGold = f.kind === "golden";
     const mm = isGold ? Math.max(1.6, m) : m;
-    f.vx += Math.sin(t * 0.0004 + f.phase) * 6 * dt * mm;
+    f.vx += (Math.sin(t * 0.0004 + f.phase) * 6 + curWindX * 0.35) * dt * mm;
     f.vy += Math.cos(t * 0.0005 + f.phase * 1.7) * 6 * dt * mm;
 
     if (magnetOn) {
@@ -1237,9 +1403,9 @@
     if (season === "snow") {
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
-        p.sway += dt;
+        p.sway += dt * curSwayBoost;
         p.y += p.vy * dt;
-        p.x += (p.vx + Math.sin(p.sway) * 10) * dt;
+        p.x += (p.vx + curWindX * 0.8 + Math.sin(p.sway) * 10 * curSwayBoost) * dt;
         if (p.y > H + 8) { p.y = -8; p.x = Math.random() * W; }
         if (p.x > W + 8) p.x = -8; else if (p.x < -8) p.x = W + 8;
         const tier = p.size > 3 ? 1 : 0;
@@ -1250,10 +1416,11 @@
     } else if (season === "ocean") {
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
-        p.sway += dt * 2;
+        p.sway += dt * 2 * curSwayBoost;
         p.y += p.vy * dt;
-        p.x += Math.sin(p.sway) * 8 * dt;
+        p.x += (curWindX * 0.45 + Math.sin(p.sway) * 8 * curSwayBoost) * dt;
         if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
+        if (p.x > W + 12) p.x = -12; else if (p.x < -12) p.x = W + 12;
         const tier = p.size > 5 ? 1 : 0;
         const spr = getBubbleSprite(tier);
         const s = spr.size * (0.5 + p.size / 12);
@@ -1263,6 +1430,8 @@
       ctx.fillStyle = "rgba(255,255,255,0.18)";
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
+        p.x += curWindX * 0.08 * dt;
+        if (p.x > W + 4) p.x = -4; else if (p.x < -4) p.x = W + 4;
         if (p.size <= 1.4) ctx.fillRect(p.x, p.y, p.size, p.size);
       }
       ctx.fillStyle = "rgba(255,255,255,0.38)";
@@ -1687,6 +1856,9 @@
     wave = 1;
     waveElapsed = 0;
     driftCountdown = DRIFT_BASE_INTERVAL;
+    weatherTimer = 0;
+    weatherIndex = 0;
+    applyWeatherProfile(true, false);
     pickups.length = 0;
     effects.freeze = 0;
     effects.magnet = 0;
@@ -1706,7 +1878,8 @@
   const WAVE_EVERY = 45;
 
   function driftAmount() {
-    return Math.min(10 + (wave - 1) * 5, 30);
+    const raw = (10 + (wave - 1) * 5) * curDriftScale;
+    return Math.min(30, Math.max(4, Math.round(raw)));
   }
 
   function driftAway() {
@@ -1929,9 +2102,12 @@
     btn.textContent = SEASONS[key].name;
     btn.addEventListener("click", () => {
       settings.season = key;
+      weatherIndex = 0;
+      weatherTimer = 0;
       Object.values(seasonEls).forEach(el => el.classList.remove("active"));
       btn.classList.add("active");
       buildSeasonBG();
+      applyWeatherProfile(false, false);
       saveSettings();
       showToast(SEASONS[key].name + " garden 🌍");
     });
@@ -1963,6 +2139,19 @@
     val.textContent = settings.popTarget;
     document.getElementById("popSlider").value = settings.popTarget;
     syncPopulation();
+  });
+  bindSlider("weatherIntervalSlider", "weatherIntervalVal", (v, val) => {
+    settings.weatherInterval = Math.min(90, Math.max(10, Math.round(v / 5) * 5));
+    val.textContent = String(settings.weatherInterval);
+    if (weatherTimer >= settings.weatherInterval) weatherTimer = 0;
+  });
+
+  document.getElementById("weatherSwitch").addEventListener("click", function () {
+    settings.weatherOn = !settings.weatherOn;
+    this.classList.toggle("on", settings.weatherOn);
+    applyWeatherProfile(false, false);
+    saveSettings();
+    showToast(settings.weatherOn ? "🌤️ seasonal weather shifts on" : "🌤️ seasonal weather shifts off");
   });
 
   document.getElementById("lowPowSwitch").addEventListener("click", function () {
@@ -2047,11 +2236,14 @@
     document.getElementById("glowSlider").value = settings.glowMult;
     document.getElementById("popSlider").max = settings.lowPower ? 18 : 50;
     document.getElementById("popSlider").value = settings.popTarget;
+    document.getElementById("weatherIntervalSlider").value = settings.weatherInterval;
     document.getElementById("speedVal").textContent = settings.speedMult.toFixed(1);
     document.getElementById("sizeVal").textContent = settings.sizeMult.toFixed(1);
     document.getElementById("glowVal").textContent = settings.glowMult.toFixed(1);
     document.getElementById("popVal").textContent = String(settings.popTarget);
+    document.getElementById("weatherIntervalVal").textContent = String(settings.weatherInterval);
     document.getElementById("customColor").value = settings.customColor || "#ffd166";
+    document.getElementById("weatherSwitch").classList.toggle("on", settings.weatherOn);
     document.getElementById("driftSwitch").classList.toggle("on", settings.driftOn);
     document.getElementById("puSwitch").classList.toggle("on", settings.powerUpsOn);
     document.getElementById("soundSwitch").classList.toggle("on", settings.soundOn);
@@ -2072,9 +2264,12 @@
     Object.assign(settings, DEFAULTS);
     colorVersion++;
     SPARK_POOL = 350;
+    weatherTimer = 0;
+    weatherIndex = 0;
     syncSettingsUI();
     resize();
     buildSeasonBG();
+    applyWeatherProfile(true, false);
     pickups.length = 0;
     effects.freeze = 0; effects.magnet = 0; effects.double = 0;
     syncPopulation();
@@ -2139,6 +2334,8 @@
       return;
     }
 
+    updateWeather(dt);
+
     effects.freeze = Math.max(0, effects.freeze - dt);
     effects.magnet = Math.max(0, effects.magnet - dt);
     effects.double = Math.max(0, effects.double - dt);
@@ -2195,6 +2392,7 @@
     ctx.fillStyle = SEASONS[settings.season].bg;
     ctx.fillRect(0, 0, W, H);
     drawSeasonBG(dt);
+    drawMistWisps(dt, t);
 
     if (magnetOn) {
       const beam = getBeamSprite();
@@ -2260,7 +2458,7 @@
       const s = sparks[i];
       s.life -= dt * 1.4;
       if (s.life <= 0) { sparks[i] = sparks[sparks.length - 1]; sparks.pop(); continue; }
-      s.x += s.vx * dt;
+      s.x += (s.vx + curWindX * 0.5) * dt;
       s.y += s.vy * dt;
       s.vy += 60 * dt;
       const sz = s.size * Math.min(1, s.life) * 2;
@@ -2280,6 +2478,7 @@
   syncSettingsUI();
   updateJarUI(false);
   resize();
+  applyWeatherProfile(true, false);
   requestAnimationFrame(frame);
   spawn(settings.popTarget);
   buildSeasonBG();
