@@ -396,7 +396,7 @@
       <span>🔋 Low-power mode</span>
       <div class="switch" id="lowPowSwitch"></div>
     </div>
-    <div class="lowpow-note">Caps FPS at 24, dims effects, trims particles. For older phones.</div>
+    <div class="lowpow-note">Caps FPS at 24, uses classic seasons, dims effects, and trims particles. For older phones.</div>
   </div>
 
   <div class="set-group">
@@ -1316,43 +1316,88 @@
     if (badgesEl.innerHTML !== html) badgesEl.innerHTML = html;
   }
 
-  // ---- season background ----
+  // ---- season background (realistic when full power, classic when low-power) ----
   let bgParticles = [];
+  let bgNebula = [];
+  let bgShootingStar = null;
+  let nextShootTimer = 6;
+
   function bgMax() {
     return settings.lowPower
       ? { snow: 30, ocean: 20, void_: 40 }
-      : { snow: 55, ocean: 36, void_: 70 };
+      : { snow: 75, ocean: 46, void_: 110 };
   }
 
   function buildSeasonBG() {
     bgParticles = [];
+    bgNebula = [];
     const caps = bgMax();
     if (settings.season === "snow") {
       for (let i = 0; i < caps.snow; i++) {
+        const depth = Math.random();
         bgParticles.push({
-          x: Math.random() * W, y: Math.random() * H,
-          vy: 14 + Math.random() * 26,
-          vx: (Math.random() - 0.5) * 12,
-          size: 1.5 + Math.random() * 2.5,
-          sway: Math.random() * Math.PI * 2
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vy: 14 + depth * 36,
+          vx: (Math.random() - 0.5) * (8 + depth * 12),
+          size: 1.4 + depth * 3.8,
+          depth,
+          sway: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 1.4,
+          crystal: depth > 0.62 && Math.random() < 0.45
         });
       }
     } else if (settings.season === "ocean") {
       for (let i = 0; i < caps.ocean; i++) {
+        const depth = Math.random();
         bgParticles.push({
-          x: Math.random() * W, y: Math.random() * H,
-          vy: -(8 + Math.random() * 18),
-          size: 3 + Math.random() * 4,
-          sway: Math.random() * Math.PI * 2
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vy: -(8 + depth * 24),
+          size: 2.5 + depth * 7.5,
+          depth,
+          sway: Math.random() * Math.PI * 2,
+          wobbleFreq: 1.5 + Math.random() * 1.8
         });
       }
     } else if (settings.season === "void_") {
       for (let i = 0; i < caps.void_; i++) {
+        const roll = Math.random();
+        const hue = roll < 0.15 ? 210 : (roll < 0.25 ? 42 : 0);
         bgParticles.push({
-          x: Math.random() * W, y: Math.random() * H,
-          size: 1 + Math.random() * 2,
+          x: Math.random() * W,
+          y: Math.random() * H,
+          size: 0.9 + Math.random() * 2.2,
           tw: Math.random() * Math.PI * 2,
-          twSpeed: 0.5 + Math.random() * 2
+          twSpeed: 0.8 + Math.random() * 2.4,
+          hue
+        });
+      }
+      if (!settings.lowPower) {
+        const nebColors = [
+          "rgba(120, 65, 210, 0.11)",
+          "rgba(55, 130, 225, 0.08)",
+          "rgba(195, 75, 175, 0.07)"
+        ];
+        for (let i = 0; i < 4; i++) {
+          bgNebula.push({
+            x: Math.random() * W,
+            y: Math.random() * H * 0.78,
+            r: 140 + Math.random() * 180,
+            color: nebColors[i % nebColors.length],
+            drift: (Math.random() - 0.5) * 4
+          });
+        }
+      }
+    } else if (settings.season === "night" && !settings.lowPower) {
+      for (let i = 0; i < 38; i++) {
+        bgParticles.push({
+          x: Math.random() * W,
+          y: Math.random() * H * 0.65,
+          size: 0.8 + Math.random() * 1.6,
+          tw: Math.random() * Math.PI * 2,
+          twSpeed: 0.5 + Math.random() * 1.5
         });
       }
     }
@@ -1367,7 +1412,8 @@
     c.width = c.height = S;
     const g = c.getContext("2d");
     const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    grad.addColorStop(0, "rgba(235,242,255,0.9)");
+    grad.addColorStop(0, "rgba(235,242,255,0.92)");
+    grad.addColorStop(0.5, "rgba(215,230,255,0.4)");
     grad.addColorStop(1, "rgba(235,242,255,0)");
     g.fillStyle = grad;
     g.fillRect(0, 0, S, S);
@@ -1376,22 +1422,56 @@
     return entry;
   }
 
-  function getBubbleSprite(sizeTier) {
-    const key = "BUB" + sizeTier;
-    let entry = spriteCache.get(key);
+  function getCrystalFlakeSprite() {
+    let entry = spriteCache.get("SNOW_CRYSTAL");
     if (entry) return entry;
     const S = 32;
     const c = document.createElement("canvas");
     c.width = c.height = S;
     const g = c.getContext("2d");
-    g.strokeStyle = "rgba(150,205,255,0.5)";
-    g.lineWidth = 1.5;
+    g.translate(S / 2, S / 2);
+    g.strokeStyle = "rgba(240, 248, 255, 0.9)";
+    g.lineWidth = 1.25;
+    g.lineCap = "round";
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, -11);
+      g.moveTo(0, -6.5);
+      g.lineTo(-3, -9);
+      g.moveTo(0, -6.5);
+      g.lineTo(3, -9);
+      g.stroke();
+    }
+    entry = { img: c, size: S };
+    spriteCache.set("SNOW_CRYSTAL", entry);
+    return entry;
+  }
+
+  function getBubbleSprite(sizeTier) {
+    const key = "BUB" + sizeTier;
+    let entry = spriteCache.get(key);
+    if (entry) return entry;
+    const S = 36;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    const r = S / 2 - 3;
+    const grad = g.createRadialGradient(S * 0.35, S * 0.32, 1, S / 2, S / 2, r);
+    grad.addColorStop(0, "rgba(230,250,255,0.42)");
+    grad.addColorStop(0.65, "rgba(130,205,255,0.12)");
+    grad.addColorStop(1, "rgba(150,220,255,0.35)");
+    g.fillStyle = grad;
     g.beginPath();
-    g.arc(S / 2, S / 2, S / 2 - 3, 0, Math.PI * 2);
+    g.arc(S / 2, S / 2, r, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "rgba(195,235,255,0.58)";
+    g.lineWidth = 1.2;
     g.stroke();
-    g.fillStyle = "rgba(150,205,255,0.12)";
+    g.fillStyle = "rgba(255,255,255,0.78)";
     g.beginPath();
-    g.arc(S / 2, S / 2, S / 2 - 3, 0, Math.PI * 2);
+    g.ellipse(S * 0.36, S * 0.33, r * 0.22, r * 0.13, -Math.PI / 4, 0, Math.PI * 2);
     g.fill();
     entry = { img: c, size: S };
     spriteCache.set(key, entry);
@@ -1400,49 +1480,232 @@
 
   function drawSeasonBG(dt) {
     const season = settings.season;
-    if (season === "snow") {
+    const now = performance.now();
+
+    if (settings.lowPower) {
+      if (season === "snow") {
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          p.sway += dt * curSwayBoost;
+          p.y += p.vy * dt;
+          p.x += (p.vx + curWindX * 0.8 + Math.sin(p.sway) * 10 * curSwayBoost) * dt;
+          if (p.y > H + 8) { p.y = -8; p.x = Math.random() * W; }
+          if (p.x > W + 8) p.x = -8; else if (p.x < -8) p.x = W + 8;
+          const spr = getSnowSprite(p.size > 3 ? 1 : 0);
+          const s = spr.size * (0.5 + p.size / 8);
+          ctx.drawImage(spr.img, p.x - s / 2, p.y - s / 2, s, s);
+        }
+      } else if (season === "ocean") {
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          p.sway += dt * 2 * curSwayBoost;
+          p.y += p.vy * dt;
+          p.x += (curWindX * 0.45 + Math.sin(p.sway) * 8 * curSwayBoost) * dt;
+          if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
+          if (p.x > W + 12) p.x = -12; else if (p.x < -12) p.x = W + 12;
+          const spr = getBubbleSprite(p.size > 5 ? 1 : 0);
+          const s = spr.size * (0.5 + p.size / 12);
+          ctx.drawImage(spr.img, p.x - s / 2, p.y - s / 2, s, s);
+        }
+      } else if (season === "void_") {
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          p.x += curWindX * 0.08 * dt;
+          if (p.x > W + 4) p.x = -4; else if (p.x < -4) p.x = W + 4;
+          if (p.size <= 1.4) ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        ctx.fillStyle = "rgba(255,255,255,0.38)";
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          if (p.size > 1.4 && p.size <= 2.2) ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        for (let i = 0; i < bgParticles.length; i++) {
+          const p = bgParticles[i];
+          if (p.size > 2.2) ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+      }
+      return;
+    }
+
+    if (season === "night") {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#09071a");
+      sky.addColorStop(0.58, "#16112b");
+      sky.addColorStop(1, "#211938");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      const mx = W * 0.78, my = H * 0.22;
+      const mGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 96);
+      mGlow.addColorStop(0, "rgba(225, 218, 255, 0.22)");
+      mGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mGlow;
+      ctx.beginPath();
+      ctx.arc(mx, my, 96, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.fillStyle = "rgba(244, 240, 255, 0.9)";
+      ctx.beginPath();
+      ctx.arc(mx, my, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#100c22";
+      ctx.beginPath();
+      ctx.arc(mx - 8, my - 5, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
-        p.sway += dt * curSwayBoost;
-        p.y += p.vy * dt;
-        p.x += (p.vx + curWindX * 0.8 + Math.sin(p.sway) * 10 * curSwayBoost) * dt;
-        if (p.y > H + 8) { p.y = -8; p.x = Math.random() * W; }
-        if (p.x > W + 8) p.x = -8; else if (p.x < -8) p.x = W + 8;
-        const tier = p.size > 3 ? 1 : 0;
-        const spr = getSnowSprite(tier);
-        const s = spr.size * (0.5 + p.size / 8);
-        ctx.drawImage(spr.img, p.x - s / 2, p.y - s / 2, s, s);
+        p.tw += dt * p.twSpeed;
+        const a = 0.22 + 0.45 * (0.5 + 0.5 * Math.sin(p.tw));
+        ctx.fillStyle = `rgba(235, 232, 255, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+        ctx.fill();
       }
+    } else if (season === "snow") {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#0f1729");
+      sky.addColorStop(0.65, "#1a253d");
+      sky.addColorStop(1, "#25334f");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      const aurY = H * 0.24;
+      const aurShift = Math.sin(now * 0.00035) * 40;
+      const aur = ctx.createLinearGradient(0, aurY - 70, 0, aurY + 90);
+      aur.addColorStop(0, "rgba(0,0,0,0)");
+      aur.addColorStop(0.5, "rgba(110, 215, 210, 0.075)");
+      aur.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aur;
+      ctx.fillRect(0, aurY - 70 + aurShift * 0.2, W, 160);
+
+      const crystal = getCrystalFlakeSprite();
+      for (let i = 0; i < bgParticles.length; i++) {
+        const p = bgParticles[i];
+        p.sway += dt * (0.9 + p.depth * 0.8) * curSwayBoost;
+        p.rot += dt * p.rotSpeed;
+        p.y += p.vy * dt;
+        p.x += (p.vx + curWindX * (0.5 + p.depth * 0.7) + Math.sin(p.sway) * (8 + p.depth * 14) * curSwayBoost) * dt;
+        if (p.y > H + 14) { p.y = -14; p.x = Math.random() * W; }
+        if (p.x > W + 14) p.x = -14; else if (p.x < -14) p.x = W + 14;
+
+        ctx.globalAlpha = 0.32 + p.depth * 0.62;
+        if (p.crystal) {
+          const s = 10 + p.depth * 10;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.drawImage(crystal.img, -s / 2, -s / 2, s, s);
+          ctx.restore();
+        } else {
+          const spr = getSnowSprite(p.size > 3.2 ? 1 : 0);
+          const s = spr.size * (0.35 + p.size / 9);
+          ctx.drawImage(spr.img, p.x - s / 2, p.y - s / 2, s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
     } else if (season === "ocean") {
+      const sea = ctx.createLinearGradient(0, 0, 0, H);
+      sea.addColorStop(0, "#0b314d");
+      sea.addColorStop(0.45, "#071f36");
+      sea.addColorStop(1, "#030d1d");
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const rx = W * (0.15 + i * 0.24) + Math.sin(now * 0.0004 + i * 1.7) * 35;
+        const rw = 55 + i * 18;
+        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 70, H * 0.85);
+        rayGrad.addColorStop(0, "rgba(130, 235, 255, 0.09)");
+        rayGrad.addColorStop(0.65, "rgba(95, 210, 240, 0.025)");
+        rayGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(rx - rw * 0.5, 0);
+        ctx.lineTo(rx + rw * 0.5, 0);
+        ctx.lineTo(rx + rw * 1.35 + 80, H * 0.9);
+        ctx.lineTo(rx - rw * 0.1 + 80, H * 0.9);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
-        p.sway += dt * 2 * curSwayBoost;
+        p.sway += dt * p.wobbleFreq * curSwayBoost;
         p.y += p.vy * dt;
-        p.x += (curWindX * 0.45 + Math.sin(p.sway) * 8 * curSwayBoost) * dt;
-        if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
-        if (p.x > W + 12) p.x = -12; else if (p.x < -12) p.x = W + 12;
-        const tier = p.size > 5 ? 1 : 0;
-        const spr = getBubbleSprite(tier);
-        const s = spr.size * (0.5 + p.size / 12);
+        p.x += (curWindX * (0.25 + p.depth * 0.45) + Math.sin(p.sway) * (6 + p.depth * 10) * curSwayBoost) * dt;
+        if (p.y < -16) { p.y = H + 16; p.x = Math.random() * W; }
+        if (p.x > W + 16) p.x = -16; else if (p.x < -16) p.x = W + 16;
+        const spr = getBubbleSprite(p.size > 5.5 ? 1 : 0);
+        const s = spr.size * (0.3 + p.size / 14);
+        ctx.globalAlpha = 0.35 + p.depth * 0.55;
         ctx.drawImage(spr.img, p.x - s / 2, p.y - s / 2, s, s);
       }
+      ctx.globalAlpha = 1;
     } else if (season === "void_") {
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      for (let i = 0; i < bgNebula.length; i++) {
+        const n = bgNebula[i];
+        n.x += (n.drift + curWindX * 0.04) * dt;
+        if (n.x > W + n.r) n.x = -n.r;
+        else if (n.x < -n.r) n.x = W + n.r;
+        const ng = ctx.createRadialGradient(n.x, n.y, n.r * 0.1, n.x, n.y, n.r);
+        ng.addColorStop(0, n.color);
+        ng.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       for (let i = 0; i < bgParticles.length; i++) {
         const p = bgParticles[i];
-        p.x += curWindX * 0.08 * dt;
+        p.tw += dt * p.twSpeed;
+        p.x += curWindX * 0.06 * dt;
         if (p.x > W + 4) p.x = -4; else if (p.x < -4) p.x = W + 4;
-        if (p.size <= 1.4) ctx.fillRect(p.x, p.y, p.size, p.size);
+        const alpha = 0.2 + 0.72 * Math.pow(0.5 + 0.5 * Math.sin(p.tw), 2);
+        ctx.fillStyle = p.hue === 0
+          ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+          : `hsla(${p.hue}, 85%, 82%, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fillStyle = "rgba(255,255,255,0.38)";
-      for (let i = 0; i < bgParticles.length; i++) {
-        const p = bgParticles[i];
-        if (p.size > 1.4 && p.size <= 2.2) ctx.fillRect(p.x, p.y, p.size, p.size);
+
+      nextShootTimer -= dt;
+      if (!bgShootingStar && nextShootTimer <= 0) {
+        nextShootTimer = 7 + Math.random() * 8;
+        bgShootingStar = {
+          x: Math.random() * W * 0.7,
+          y: Math.random() * H * 0.35,
+          vx: 260 + Math.random() * 140,
+          vy: 90 + Math.random() * 70,
+          life: 1
+        };
       }
-      ctx.fillStyle = "rgba(255,255,255,0.6)";
-      for (let i = 0; i < bgParticles.length; i++) {
-        const p = bgParticles[i];
-        if (p.size > 2.2) ctx.fillRect(p.x, p.y, p.size, p.size);
+      if (bgShootingStar) {
+        const st = bgShootingStar;
+        st.x += st.vx * dt;
+        st.y += st.vy * dt;
+        st.life -= dt * 1.45;
+        if (st.life <= 0) {
+          bgShootingStar = null;
+        } else {
+          const tail = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+          tail.addColorStop(0, `rgba(255, 250, 255, ${(st.life * 0.85).toFixed(2)})`);
+          tail.addColorStop(1, "rgba(255, 250, 255, 0)");
+          ctx.strokeStyle = tail;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+          ctx.stroke();
+        }
       }
     }
   }
@@ -2165,11 +2428,11 @@
       popSlider.value = settings.popTarget;
       document.getElementById("popVal").textContent = settings.popTarget;
       syncPopulation();
-      showToast("🔋 low-power mode on — smoother workload, fewer effects");
+      showToast("🔋 low-power mode on — classic seasons, smoother FPS");
     } else {
       SPARK_POOL = 350;
       popSlider.max = 50;
-      showToast("full power mode ⚡");
+      showToast("full power mode ⚡ realistic seasons on");
     }
     resize();
     buildSeasonBG();
