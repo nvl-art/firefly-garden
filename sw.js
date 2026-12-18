@@ -1,4 +1,4 @@
-const CACHE_NAME = "firefly-garden-v7";
+const CACHE_NAME = "firefly-garden-v8";
 const INDEX_URL = "./index.html";
 const MANIFEST_URL = "./manifest.json";
 
